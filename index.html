@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quiz App</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    * {margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
+    body {background:#f5f5f5;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+    .quiz-container {background:white;border-radius:20px;box-shadow:0 10px 25px rgba(0,0,0,0.1);width:100%;max-width:600px;overflow:hidden;animation:fadeIn 0.5s ease-out}
+    .quiz-header {background:#6c757d;color:white;padding:25px;text-align:center;position:relative}
+    .quiz-header h1 {font-size:1.8rem;margin-bottom:5px;font-weight:700}
+    .progress-container {width:100%;background:rgba(255,255,255,0.3);border-radius:10px;margin:15px 0;height:10px;overflow:hidden}
+    .progress-bar {height:100%;background:#e9ecef;border-radius:10px;width:0%;transition:width 0.4s ease}
+    .question-count {font-size:0.9rem;opacity:0.9}
+    .quiz-body {padding:25px;background:#f8f9fa}
+    .question-text {font-size:1.3rem;font-weight:600;margin-bottom:25px;color:#212529;line-height:1.4;text-align:center}
+    .options-container {display:flex;flex-direction:column;gap:15px;margin-bottom:25px}
+    .option {display:flex;align-items:center;padding:15px 20px;background:white;border-radius:12px;cursor:pointer;transition:all 0.3s ease;border:2px solid #dee2e6;box-shadow:0 2px 5px rgba(0,0,0,0.05)}
+    .option:hover {transform:translateY(-2px);box-shadow:0 5px 15px rgba(0,0,0,0.1);border-color:#6c757d}
+    .option input {display:none}
+    .option label {display:flex;align-items:center;cursor:pointer;width:100%;font-size:1rem;color:#495057}
+    .custom-radio {width:22px;height:22px;border:2px solid #adb5bd;border-radius:50%;margin-right:15px;display:flex;align-items:center;justify-content:center;transition:all 0.3s ease;flex-shrink:0}
+    .custom-radio::after {content:"";width:12px;height:12px;background:#6c757d;border-radius:50%;opacity:0;transition:opacity 0.3s ease}
+    .option input:checked+label .custom-radio {border-color:#6c757d}
+    .option input:checked+label .custom-radio::after {opacity:1}
+    .btn-next {background:#6c757d;color:white;border:none;padding:15px 30px;border-radius:12px;font-size:1.1rem;font-weight:600;cursor:pointer;transition:all 0.3s ease;width:100%;display:flex;align-items:center;justify-content:center;gap:10px}
+    .btn-next:hover:not(:disabled) {background:#5a6268;transform:translateY(-2px);box-shadow:0 5px 15px rgba(108,117,125,0.4)}
+    .btn-next:active {transform:translateY(0)}
+    .btn-next:disabled {background:#ced4da;color:#6c757d;cursor:not-allowed;transform:none;box-shadow:none}
+    .loading-container {display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:400px;background:#f8f9fa;border-radius:20px;color:#495057;text-align:center;padding:20px}
+    .spinner-container {display:flex;gap:15px;margin-bottom:30px}
+    .spinner {width:50px;height:50px;border-radius:50%;animation:pulse 1.5s infinite ease-in-out;background:#6c757d}
+    .spinner:nth-child(1){animation-delay:0s}.spinner:nth-child(2){animation-delay:0.2s;background:#868e96}.spinner:nth-child(3){animation-delay:0.4s;background:#adb5bd}.spinner:nth-child(4){animation-delay:0.6s;background:#ced4da}
+    .result-container {text-align:center;padding:40px 30px;background:#f8f9fa}
+    .result-title {font-size:2.2rem;margin-bottom:20px;font-weight:700;color:#212529}
+    .result-score {font-size:5rem;font-weight:800;margin:30px 0;color:#6c757d;position:relative;display:inline-block}
+    .result-message {font-size:1.2rem;margin-bottom:30px;color:#495057}
+    .btn-restart {background:#6c757d;color:white;border:none;padding:15px 30px;border-radius:12px;font-size:1.1rem;font-weight:600;cursor:pointer;transition:all 0.3s ease;display:inline-flex;align-items:center;gap:10px}
+    .btn-restart:hover {background:#5a6268;transform:translateY(-2px);box-shadow:0 5px 15px rgba(108,117,125,0.4)}
+    .score-badge {position:absolute;top:20px;right:20px;background:#6c757d;color:white;padding:8px 15px;border-radius:20px;font-weight:600;font-size:0.9rem}
+    @keyframes fadeIn {from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes pulse {0%,100%{transform:scale(0.8);opacity:0.7}50%{transform:scale(1.2);opacity:1}}
+    @media (max-width:576px){.quiz-header{padding:20px 15px}.quiz-body{padding:20px 15px}.question-text{font-size:1.1rem}.option{padding:12px 15px}.result-score{font-size:4rem}.score-badge{position:relative;top:unset;right:unset;margin:0 auto 15px;display:inline-block}}
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    function App() {
+      const [count, setCount] = useState(0);
+      const [score, setScore] = useState(0);
+      const [ans, setAns] = useState([]);
+      const [arr, setArr] = useState([]);
+      const [point, setPoint] = useState(-1);
+      const [isLoading, setIsLoading] = useState(true);
+      const [restartTrigger, setRestartTrigger] = useState(0);
+
+      useEffect(() => {
+        setIsLoading(true);
+        fetch('https://the-trivia-api.com/v2/questions')
+          .then((data) => data.json())
+          .then((data) => {
+            setArr(data);
+            setAns([...data[0].incorrectAnswers, data[0].correctAnswer].sort());
+            setIsLoading(false);
+          })
+          .catch((err) => {
+            console.log(err);
+            setIsLoading(false);
+          });
+      }, [restartTrigger]);
+
+      const restartQuiz = () => {
+        setCount(0);
+        setScore(0);
+        setPoint(-1);
+        setRestartTrigger(prev => prev + 1);
+      };
+
+      if (isLoading) {
+        return (
+          <div className="loading-container">
+            <div className="spinner-container">
+              <div className="spinner"></div>
+              <div className="spinner"></div>
+              <div className="spinner"></div>
+              <div className="spinner"></div>
+            </div>
+            <h2>Loading Trivia Questions...</h2>
+            <p>Preparing your challenge</p>
+          </div>
+        );
+      }
+
+      if (count > 9) {
+        return (
+          <div className="quiz-container">
+            <div className="result-container">
+              <h1 className="result-title">Quiz Completed!</h1>
+              <div className="result-score">
+                {score}/10
+              </div>
+              <p className="result-message">
+                {score >= 7 
+                  ? `Congratulations! You passed with ${score} out of 10 correct answers.` 
+                  : `You got ${score} out of 10. Try again to improve your score!`}
+              </p>
+              <button 
+                className="btn-restart"
+                onClick={restartQuiz}
+              >
+                <i className="fas fa-redo"></i> Play Again
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="quiz-container">
+          <div className="quiz-header">
+            <h1>Trivia Challenge</h1>
+            <div className="progress-container">
+              <div 
+                className="progress-bar" 
+                style={{width: `${(count + 1) * 10}%`}}
+              ></div>
+            </div>
+            <div className="question-count">Question {count + 1} of 10</div>
+          </div>
+          
+          <div className="score-badge">
+            <i className="fas fa-star"></i> Score: {score}
+          </div>
+          
+          <div className="quiz-body">
+            <div className="question-text">{arr[count].question.text}</div>
+            
+            <div className="options-container">
+              {ans.map((cv, ci) => {
+                return (
+                  <div 
+                    key={ci} 
+                    className="option"
+                    onClick={() => setPoint(ci)}
+                  >
+                    <input
+                      checked={point === ci}
+                      type="radio"
+                      value={ci}
+                      onChange={(e) => setPoint(parseInt(e.target.value))}
+                      name="option"
+                      id={`option-${ci}`}
+                    />
+                    <label htmlFor={`option-${ci}`}>
+                      <span className="custom-radio"></span>
+                      {cv}
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+            
+            <button
+              className="btn-next"
+              onClick={() => {
+                if (arr[count].correctAnswer === ans[point]) {
+                  setScore(score + 1);
+                }
+                setCount(count + 1);
+                setPoint(-1);
+                if (count <= 8) {
+                  setAns([...arr[count + 1].incorrectAnswers, arr[count + 1].correctAnswer].sort());
+                }
+              }}
+              disabled={point === -1}
+            >
+              {count === 9 ? 'Finish Quiz' : 'Next Question'} <i className="fas fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
